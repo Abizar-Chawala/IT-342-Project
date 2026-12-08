@@ -1,5 +1,5 @@
 import { r as __toESM } from "../_runtime.mjs";
-import { n as require_react, r as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
+import { a as require_react, o as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
 import { t as LanternLoader } from "./LanternLoader-iKRSqvr0.mjs";
 import { t as IngredientSearch } from "./IngredientSearch-CyVQAM75.mjs";
 import { b as useNavigate } from "../_libs/@tanstack/react-router+[...].mjs";

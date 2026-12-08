@@ -1,13 +1,14 @@
 import { r as __toESM } from "../_runtime.mjs";
 import { r as isDemoSession, t as api } from "./api-DOfBQFpN.mjs";
-import { n as require_react, r as require_jsx_runtime, t as QueryClientProvider } from "../_libs/react+tanstack__react-query.mjs";
+import { a as require_react, o as require_jsx_runtime, r as QueryClientProvider } from "../_libs/react+tanstack__react-query.mjs";
 import { Ft as redirect, _ as createFileRoute, d as Scripts, f as HeadContent, g as lazyRouteComponent, h as Outlet, m as createRouter, v as createRootRouteWithContext, x as useRouter, y as Link } from "../_libs/@tanstack/react-router+[...].mjs";
-import { t as Route$5 } from "./results-DVcGyxIN.mjs";
 import { t as QueryClient } from "../_libs/tanstack__query-core.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/router-CBSTsO0z.js
+import { t as Route$8 } from "./recipe._id-V93YHuth.mjs";
+import { t as Route$9 } from "./results-D9OPNDR5.mjs";
+//#region node_modules/.nitro/vite/services/ssr/assets/router-CENwTqhP.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
-var styles_default = "/assets/styles-DwCzTxRx.css";
+var styles_default = "/assets/styles-DWfAoi8w.css";
 /** Deterministic pseudo-random so SSR and client agree. */
 function makeFireflies(count) {
 	const rand = (seed) => {
@@ -163,7 +164,7 @@ function ErrorComponent({ error, reset }) {
 		})
 	});
 }
-var Route$4 = createRootRouteWithContext()({
+var Route$7 = createRootRouteWithContext()({
 	head: () => ({
 		meta: [
 			{ charSet: "utf-8" },
@@ -254,24 +255,39 @@ function SiteHeader() {
 					children: "Cook what you have."
 				})]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
-				className: "flex items-center gap-4 text-sm",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-					to: "/search",
-					className: "text-foreground/90 transition-colors hover:text-gold",
-					activeProps: { className: "text-gold font-medium" },
-					children: "Pantry Grove"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
-					to: "/account",
-					className: "text-foreground/90 transition-colors hover:text-gold",
-					activeProps: { className: "text-gold font-medium" },
-					children: "Account"
-				})]
+				className: "flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+						to: "/search",
+						className: "text-foreground/90 transition-colors hover:text-gold",
+						activeProps: { className: "text-gold font-medium" },
+						children: "Pantry Grove"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+						to: "/community",
+						className: "text-foreground/90 transition-colors hover:text-gold",
+						activeProps: { className: "text-gold font-medium" },
+						children: "Community"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+						to: "/kitchen",
+						className: "text-foreground/90 transition-colors hover:text-gold",
+						activeProps: { className: "text-gold font-medium" },
+						children: "My Kitchen"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+						to: "/account",
+						className: "text-foreground/90 transition-colors hover:text-gold",
+						activeProps: { className: "text-gold font-medium" },
+						children: "Account"
+					})
+				]
 			})]
 		})
 	});
 }
 function RootComponent() {
-	const { queryClient } = Route$4.useRouteContext();
+	const { queryClient } = Route$7.useRouteContext();
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QueryClientProvider, {
 		client: queryClient,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -287,8 +303,8 @@ function RootComponent() {
 		})
 	});
 }
-var $$splitComponentImporter$3 = () => import("./routes-C8CSq5hk.mjs");
-var Route$3 = createFileRoute("/")({
+var $$splitComponentImporter$6 = () => import("./routes-C8CSq5hk.mjs");
+var Route$6 = createFileRoute("/")({
 	head: () => ({ meta: [
 		{ title: "Thyme — Cook what you have." },
 		{
@@ -312,15 +328,15 @@ var Route$3 = createFileRoute("/")({
 			content: "summary_large_image"
 		}
 	] }),
-	component: lazyRouteComponent($$splitComponentImporter$3, "component")
+	component: lazyRouteComponent($$splitComponentImporter$6, "component")
 });
-var $$splitComponentImporter$2 = () => import("./route-VMVio82L.mjs");
+var $$splitComponentImporter$5 = () => import("./route-VMVio82L.mjs");
 /**
 * Pathless layout gating /search and /results: signed-out visitors are
 * redirected to /account. Client-only (ssr: false) because the session
 * lives in browser storage.
 */
-var Route$2 = createFileRoute("/_authenticated")({
+var Route$5 = createFileRoute("/_authenticated")({
 	ssr: false,
 	beforeLoad: async () => {
 		if (isDemoSession()) return;
@@ -332,10 +348,10 @@ var Route$2 = createFileRoute("/_authenticated")({
 		}
 		throw redirect({ to: "/account" });
 	},
-	component: lazyRouteComponent($$splitComponentImporter$2, "component")
+	component: lazyRouteComponent($$splitComponentImporter$5, "component")
 });
-var $$splitComponentImporter$1 = () => import("./account-B1Ep66UN.mjs");
-var Route$1 = createFileRoute("/account")({
+var $$splitComponentImporter$4 = () => import("./account-B6AdTYGP.mjs");
+var Route$4 = createFileRoute("/account")({
 	head: () => ({ meta: [
 		{ title: "Account — Thyme" },
 		{
@@ -359,10 +375,27 @@ var Route$1 = createFileRoute("/account")({
 			content: "summary_large_image"
 		}
 	] }),
-	component: lazyRouteComponent($$splitComponentImporter$1, "component")
+	component: lazyRouteComponent($$splitComponentImporter$4, "component")
 });
-var $$splitComponentImporter = () => import("./search-C4sQTHHt.mjs");
-var Route = createFileRoute("/_authenticated/search")({
+/** Second sign-in step when the account has two-factor authentication on. */
+var $$splitComponentImporter$3 = () => import("./community-BH1NvkEO.mjs");
+var Route$3 = createFileRoute("/_authenticated/community")({
+	head: () => ({ meta: [{ title: "Community — Thyme" }, {
+		name: "description",
+		content: "Recipes shared by Thyme cooks, and notes from people who made them."
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$3, "component")
+});
+var $$splitComponentImporter$2 = () => import("./kitchen-DBE3Hm1G.mjs");
+var Route$2 = createFileRoute("/_authenticated/kitchen")({
+	head: () => ({ meta: [{ title: "My Kitchen — Thyme" }, {
+		name: "description",
+		content: "Your saved recipes and the recipes you shared."
+	}] }),
+	component: lazyRouteComponent($$splitComponentImporter$2, "component")
+});
+var $$splitComponentImporter$1 = () => import("./search-C4sQTHHt.mjs");
+var Route$1 = createFileRoute("/_authenticated/search")({
 	head: () => ({ meta: [
 		{ title: "Your Pantry Grove — Thyme" },
 		{
@@ -386,31 +419,59 @@ var Route = createFileRoute("/_authenticated/search")({
 			content: "summary_large_image"
 		}
 	] }),
+	component: lazyRouteComponent($$splitComponentImporter$1, "component")
+});
+var $$splitComponentImporter = () => import("./share-DBnfZec4.mjs");
+var Route = createFileRoute("/_authenticated/share")({
+	head: () => ({ meta: [{ title: "Share a Recipe — Thyme" }, {
+		name: "description",
+		content: "Share your own recipe with the Thyme community."
+	}] }),
 	component: lazyRouteComponent($$splitComponentImporter, "component")
 });
-var IndexRoute = Route$3.update({
+var IndexRoute = Route$6.update({
 	id: "/",
 	path: "/",
-	getParentRoute: () => Route$4
+	getParentRoute: () => Route$7
 });
-var AuthenticatedRouteRoute = Route$2.update({
+var AuthenticatedRouteRoute = Route$5.update({
 	id: "/_authenticated",
-	getParentRoute: () => Route$4
+	getParentRoute: () => Route$7
 });
-var AccountRoute = Route$1.update({
+var AccountRoute = Route$4.update({
 	id: "/account",
 	path: "/account",
-	getParentRoute: () => Route$4
+	getParentRoute: () => Route$7
 });
 var AuthenticatedRouteRouteChildren = {
-	AuthenticatedResultsRoute: Route$5.update({
+	AuthenticatedCommunityRoute: Route$3.update({
+		id: "/community",
+		path: "/community",
+		getParentRoute: () => AuthenticatedRouteRoute
+	}),
+	AuthenticatedKitchenRoute: Route$2.update({
+		id: "/kitchen",
+		path: "/kitchen",
+		getParentRoute: () => AuthenticatedRouteRoute
+	}),
+	AuthenticatedResultsRoute: Route$9.update({
 		id: "/results",
 		path: "/results",
 		getParentRoute: () => AuthenticatedRouteRoute
 	}),
-	AuthenticatedSearchRoute: Route.update({
+	AuthenticatedSearchRoute: Route$1.update({
 		id: "/search",
 		path: "/search",
+		getParentRoute: () => AuthenticatedRouteRoute
+	}),
+	AuthenticatedShareRoute: Route.update({
+		id: "/share",
+		path: "/share",
+		getParentRoute: () => AuthenticatedRouteRoute
+	}),
+	AuthenticatedRecipeIdRoute: Route$8.update({
+		id: "/recipe/$id",
+		path: "/recipe/$id",
 		getParentRoute: () => AuthenticatedRouteRoute
 	})
 };
@@ -419,7 +480,7 @@ var rootRouteChildren = {
 	AuthenticatedRouteRoute: AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren),
 	AccountRoute
 };
-var routeTree = Route$4._addFileChildren(rootRouteChildren)._addFileTypes();
+var routeTree = Route$7._addFileChildren(rootRouteChildren)._addFileTypes();
 var getRouter = () => {
 	const queryClient = new QueryClient();
 	return createRouter({

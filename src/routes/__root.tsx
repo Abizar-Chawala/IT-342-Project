@@ -141,13 +141,27 @@ function SiteHeader() {
             Cook what you have.
           </span>
         </Link>
-        <nav className="flex items-center gap-4 text-sm">
+        <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
           <Link
             to="/search"
             className="text-foreground/90 transition-colors hover:text-gold"
             activeProps={{ className: "text-gold font-medium" }}
           >
             Pantry Grove
+          </Link>
+          <Link
+            to="/community"
+            className="text-foreground/90 transition-colors hover:text-gold"
+            activeProps={{ className: "text-gold font-medium" }}
+          >
+            Community
+          </Link>
+          <Link
+            to="/kitchen"
+            className="text-foreground/90 transition-colors hover:text-gold"
+            activeProps={{ className: "text-gold font-medium" }}
+          >
+            My Kitchen
           </Link>
           <Link
             to="/account"

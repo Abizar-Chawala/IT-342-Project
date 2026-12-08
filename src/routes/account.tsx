@@ -2,15 +2,18 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { LanternLoader } from "@/components/LanternLoader";
 import { IngredientSearch } from "@/components/IngredientSearch";
+import { MfaSettings } from "@/components/MfaSettings";
 import { api } from "@/lib/api";
 import { endDemoSession, isDemoSession, startDemoSession } from "@/lib/demo-auth";
 
 interface AccountUser {
   id: string;
   email: string;
+  mfaEnabled?: boolean;
 }
 
 interface SavedProfile {
+  displayName: string | null;
   restrictions: string[];
   alsoAvoid: string | null;
   likes: string | null;
@@ -54,6 +57,7 @@ const RESTRICTIONS = [
 ];
 
 interface ProfileForm {
+  display_name: string;
   restrictions: string[];
   also_avoid: string;
   likes: string;
@@ -63,6 +67,7 @@ interface ProfileForm {
 }
 
 const EMPTY_FORM: ProfileForm = {
+  display_name: "",
   restrictions: [],
   also_avoid: "",
   likes: "",
@@ -165,6 +170,20 @@ function AuthPanel({ onContinueInDemo }: { onContinueInDemo: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Password accepted, authenticator code still needed. */
+  const [needsCode, setNeedsCode] = useState(false);
+
+  if (needsCode) {
+    return (
+      <MfaChallenge
+        onRestart={(message) => {
+          setNeedsCode(false);
+          setPassword("");
+          setNotice(message);
+        }}
+      />
+    );
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -179,10 +198,14 @@ function AuthPanel({ onContinueInDemo }: { onContinueInDemo: () => void }) {
         });
         window.location.reload();
       } else {
-        await api("/api/auth/login", {
+        const result = await api<{ mfaRequired?: boolean }>("/api/auth/login", {
           method: "POST",
           body: JSON.stringify({ email, password }),
         });
+        if (result.mfaRequired) {
+          setNeedsCode(true);
+          return;
+        }
         window.location.reload();
       }
     } catch (e) {
@@ -313,11 +336,113 @@ function AuthPanel({ onContinueInDemo }: { onContinueInDemo: () => void }) {
   );
 }
 
+/** Second sign-in step when the account has two-factor authentication on. */
+function MfaChallenge({ onRestart }: { onRestart: (message: string | null) => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [useRecovery, setUseRecovery] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const response = await fetch("/api/auth/mfa/verify", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code }),
+    }).catch(() => null);
+    if (response?.ok) {
+      window.location.reload();
+      return;
+    }
+    const body = (await response?.json().catch(() => null)) as {
+      error?: string;
+      restart?: boolean;
+    } | null;
+    setBusy(false);
+    if (body?.restart) {
+      onRestart(body.error ?? "Please sign in again.");
+      return;
+    }
+    setError(body?.error ?? "Couldn't check the code. Try again.");
+    setCode("");
+  }
+
+  return (
+    <div className="mx-auto max-w-md px-4 py-12">
+      <form
+        onSubmit={submit}
+        className="rounded-2xl p-6 shadow-lg"
+        style={{ background: "var(--card)", color: "var(--card-foreground)" }}
+      >
+        <h1 className="font-display text-3xl font-bold">Two-step sign-in</h1>
+        <p className="mt-1 text-sm text-ink/60">
+          {useRecovery
+            ? "Enter one of your recovery codes. Each code works once."
+            : "Open your authenticator app and enter the 6-digit code for Thyme."}
+        </p>
+        <label htmlFor="mfa-code" className="mt-5 block text-sm font-medium">
+          {useRecovery ? "Recovery code" : "Authentication code"}
+        </label>
+        <input
+          id="mfa-code"
+          required
+          autoFocus
+          autoComplete="one-time-code"
+          inputMode={useRecovery ? "text" : "numeric"}
+          pattern={useRecovery ? "[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}" : "[0-9 ]{6,7}"}
+          maxLength={useRecovery ? 9 : 7}
+          placeholder={useRecovery ? "xxxx-xxxx" : "123456"}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className="mt-1 w-full rounded-lg border px-3 py-2 text-center font-mono text-2xl tracking-widest text-ink outline-none focus:ring-2"
+          style={{ background: "var(--parchment)", borderColor: "var(--parchment-dark)" }}
+        />
+        <button
+          type="submit"
+          disabled={busy}
+          className="mt-4 w-full rounded-xl px-5 py-3 text-sm font-semibold shadow-md disabled:opacity-60"
+          style={{ background: "var(--gold)", color: "var(--forest-dark)" }}
+        >
+          {busy ? "Checking…" : "Verify"}
+        </button>
+        {error && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg px-4 py-3 text-sm"
+            style={{ background: "var(--destructive)", color: "var(--destructive-foreground)" }}
+          >
+            {error}
+          </p>
+        )}
+        <div className="mt-4 flex justify-between text-sm">
+          <button
+            type="button"
+            onClick={() => {
+              setUseRecovery((r) => !r);
+              setCode("");
+              setError(null);
+            }}
+            className="underline"
+          >
+            {useRecovery ? "Use authenticator app" : "Lost your phone? Use a recovery code"}
+          </button>
+          <button type="button" onClick={() => onRestart(null)} className="underline">
+            Start over
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function LocalDemoAccess({ onContinue }: { onContinue: () => void }) {
   return (
     <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--input)" }}>
       <p className="text-sm text-ink/70">
-        Just exploring locally? Skip email verification with a temporary demo session.
+        Just exploring locally? Skip signing in with a temporary demo session.
       </p>
       <button
         type="button"
@@ -390,6 +515,7 @@ function ProfilePanel({ user, onSignedOut }: { user: AccountUser; onSignedOut: (
         const { profile } = await api<{ profile: SavedProfile | null }>("/api/profile");
         if (cancelled) return;
         setForm({
+          display_name: profile?.displayName ?? "",
           restrictions: profile?.restrictions ?? [],
           also_avoid: profile?.alsoAvoid ?? "",
           likes: profile?.likes ?? "",
@@ -417,6 +543,7 @@ function ProfilePanel({ user, onSignedOut }: { user: AccountUser; onSignedOut: (
       await api("/api/profile", {
         method: "PUT",
         body: JSON.stringify({
+          display_name: form.display_name || null,
           restrictions: form.restrictions,
           also_avoid: form.also_avoid || null,
           likes: form.likes || null,
@@ -482,11 +609,22 @@ function ProfilePanel({ user, onSignedOut }: { user: AccountUser; onSignedOut: (
       )}
       <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
 
+      <MfaSettings />
+
       <form
         onSubmit={save}
         className="mt-6 space-y-6 rounded-2xl p-6 shadow-lg"
         style={{ background: "var(--card)", color: "var(--card-foreground)" }}
       >
+        <TextField
+          id="display_name"
+          label="Display name"
+          hint="Shown on recipes and notes you share. Your email is never shown."
+          maxLength={40}
+          value={form.display_name}
+          onChange={(v) => setForm((f) => ({ ...f, display_name: v }))}
+        />
+
         <fieldset>
           <legend className="text-sm font-semibold">Restrictions</legend>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -599,12 +737,14 @@ function TextField({
   hint,
   value,
   onChange,
+  maxLength = 500,
 }: {
   id: string;
   label: string;
   hint?: string;
   value: string;
   onChange: (v: string) => void;
+  maxLength?: number;
 }) {
   return (
     <div>
@@ -615,7 +755,7 @@ function TextField({
       <input
         id={id}
         type="text"
-        maxLength={500}
+        maxLength={maxLength}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="mt-1 w-full rounded-lg border px-3 py-2 text-base text-ink outline-none focus:ring-2"

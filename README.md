@@ -55,3 +55,20 @@ Run `npm test`, `npm run lint`, and `npm run build` for checks.
 - **Logging:** one JSON line per event (`server/logger.ts`); on AWS the CloudWatch agent ships `/var/log/thyme/api.log` to the `/thyme/api` log group. Passwords, tokens and full emails are never logged.
 - **Secrets:** nothing secret is in the repo. On AWS the database credentials come from Secrets Manager through the EC2 instance role (`deploy/`).
 - **Health check:** `GET /api/health` (add `?deep=1` to include a database check).
+
+## Milestone 3: community features and multi-factor authentication
+
+- **Saved recipes ("My Kitchen"):** `GET /api/me/saved`, `PUT|DELETE /api/me/saved/:id`. Every recipe card has a Save button.
+- **Share your own recipes:** `POST /api/community/recipes` (Share a Recipe page), `GET /api/me/recipes`, `DELETE /api/community/recipes/:id` (own recipes only). Shared recipes live in the same `recipes` table (`author_id` set, ids from 100001), so search and the pantry matcher include them immediately.
+- **Social feed:** `GET /api/community` (newest shared recipes and "I made this" notes); `GET|POST /api/recipes/:id/posts`, `DELETE /api/posts/:id` (own posts only). Users choose a public display name; emails are never shown.
+- **MFA (authenticator app, RFC 6238 TOTP):** turned on from the Account page. Sign-in becomes password → 6-digit code (`POST /api/auth/mfa/verify`). Built with `node:crypto` only (`server/totp.ts`), no new packages. Codes are single-use (replay-protected), a sign-in challenge lasts 5 minutes and allows 5 attempts, 8 one-time recovery codes are issued (stored as SHA-256 hashes), turning MFA off needs the password and a code, and enabling it signs out other devices. Secrets are AES-256-GCM encrypted at rest when `MFA_ENCRYPTION_KEY` is set.
+- **Logging:** new CloudWatch events `recipe_shared`, `post_created`, `login_mfa_required`, `mfa_enabled`, `mfa_failed`, `mfa_locked`, `mfa_disabled`. Community writes are rate limited (60/hour per IP).
+
+### Upgrading the AWS deployment
+
+1. On RDS, as the master user, run the new migrations (both are safe to re-run):
+   `psql "host=<rds-endpoint> dbname=thyme user=<master> sslmode=require" -f drizzle/migrations/0002_community.sql -f drizzle/migrations/0003_mfa.sql`.
+   Do **not** use `npm run db:push` on a database created from the `.sql` files: drizzle-kit sees a differently named email constraint and offers to truncate `users`.
+2. If you use the least-privilege `thyme_app` user, re-run the new `GRANT` lines at the end of `deploy/db-app-user.sql`.
+3. Add `"mfa_encryption_key": "<openssl rand -base64 32>"` to the Secrets Manager secret (`fetch-secrets.sh` exports it). Without it, MFA still works, but secrets are stored unencrypted and the API logs `mfa_encryption_key_missing` at start-up.
+4. On each app server: `git pull && npm ci && sudo systemctl restart thyme-api`; rebuild and redeploy the web tier (`npm run build`).

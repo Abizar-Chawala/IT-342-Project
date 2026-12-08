@@ -1,6 +1,6 @@
 import { r as __toESM } from "../_runtime.mjs";
 import { t as api } from "./api-DOfBQFpN.mjs";
-import { n as require_react, r as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
+import { a as require_react, o as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
 //#region node_modules/.nitro/vite/services/ssr/assets/IngredientSearch-CyVQAM75.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();

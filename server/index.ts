@@ -1,6 +1,8 @@
 import "./env.ts";
 import { createApp, loadConfig, purgeExpiredSessions } from "./app.ts";
 import { closeDb, dbConfigured } from "./db.ts";
+import { purgeExpiredChallenges } from "./mfa.ts";
+import { mfaEncryptionConfigured } from "./totp.ts";
 import { describeError, logger } from "./logger.ts";
 
 const config = loadConfig();
@@ -15,7 +17,13 @@ const server = app.listen(port, () => {
     trustProxyHops: config.trustProxyHops,
     rateLimitEnabled: config.rateLimitEnabled,
     databaseConfigured: dbConfigured(),
+    mfaSecretsEncrypted: mfaEncryptionConfigured(),
   });
+  if (!config.isDev && !mfaEncryptionConfigured()) {
+    logger.warn("mfa_encryption_key_missing", {
+      hint: "Set MFA_ENCRYPTION_KEY (Secrets Manager) so authenticator secrets are encrypted at rest.",
+    });
+  }
 });
 
 async function cleanSessions(): Promise<void> {
@@ -23,6 +31,8 @@ async function cleanSessions(): Promise<void> {
   try {
     const removed = await purgeExpiredSessions();
     if (removed > 0) logger.info("sessions_purged", { removed });
+    const challenges = await purgeExpiredChallenges();
+    if (challenges > 0) logger.info("mfa_challenges_purged", { removed: challenges });
   } catch (error) {
     logger.error("sessions_purge_failed", describeError(error));
   }

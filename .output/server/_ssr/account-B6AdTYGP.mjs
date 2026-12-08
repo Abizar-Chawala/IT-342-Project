@@ -1,12 +1,299 @@
 import { r as __toESM } from "../_runtime.mjs";
 import { i as startDemoSession, n as endDemoSession, r as isDemoSession, t as api } from "./api-DOfBQFpN.mjs";
-import { n as require_react, r as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
+import { a as require_react, i as useQueryClient, n as useQuery, o as require_jsx_runtime, t as useMutation } from "../_libs/react+tanstack__react-query.mjs";
 import { t as LanternLoader } from "./LanternLoader-iKRSqvr0.mjs";
 import { t as IngredientSearch } from "./IngredientSearch-CyVQAM75.mjs";
 import { b as useNavigate } from "../_libs/@tanstack/react-router+[...].mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/account-B1Ep66UN.js
+//#region node_modules/.nitro/vite/services/ssr/assets/account-B6AdTYGP.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
+var inputClass = "mt-1 w-full rounded-lg border px-3 py-2 text-base text-ink outline-none focus:ring-2";
+var inputStyle = {
+	background: "var(--parchment)",
+	borderColor: "var(--parchment-dark)"
+};
+var primary = {
+	background: "var(--gold)",
+	color: "var(--forest-dark)"
+};
+/** "Two-factor authentication" card on the profile page: turn on (3 steps) or turn off. */
+function MfaSettings() {
+	const queryClient = useQueryClient();
+	const status = useQuery({
+		queryKey: ["mfa-status"],
+		queryFn: () => api("/api/auth/mfa"),
+		retry: false
+	});
+	const refresh = () => queryClient.invalidateQueries({ queryKey: ["mfa-status"] });
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+		className: "mt-6 rounded-2xl p-6 shadow-lg",
+		style: {
+			background: "var(--card)",
+			color: "var(--card-foreground)"
+		},
+		"aria-labelledby": "mfa-heading",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-wrap items-center justify-between gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+					id: "mfa-heading",
+					className: "font-display text-2xl font-semibold",
+					children: "Two-factor authentication"
+				}), status.data && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "rounded-full px-3 py-1 text-xs font-semibold",
+					style: status.data.enabled ? {
+						background: "var(--moss)",
+						color: "var(--parchment)"
+					} : {
+						background: "var(--parchment-dark)",
+						color: "var(--ink)"
+					},
+					children: status.data.enabled ? "On" : "Off"
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "mt-1 text-sm text-ink/60",
+				children: "Sign-in asks for a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…) as well as your password."
+			}),
+			status.isLoading && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "mt-4 text-sm text-ink/60",
+				children: "Checking…"
+			}),
+			status.error && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "mt-4 text-sm text-destructive",
+				children: ["Couldn't load your security settings: ", status.error.message]
+			}),
+			status.data && (status.data.enabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TurnOff, {
+				left: status.data.recoveryCodesLeft,
+				onDone: refresh
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TurnOn, { onDone: refresh }))
+		]
+	});
+}
+function TurnOn({ onDone }) {
+	const [setup, setSetup] = (0, import_react.useState)(null);
+	const [code, setCode] = (0, import_react.useState)("");
+	const [recoveryCodes, setRecoveryCodes] = (0, import_react.useState)(null);
+	const start = useMutation({
+		mutationFn: () => api("/api/auth/mfa/setup", { method: "POST" }),
+		onSuccess: setSetup
+	});
+	const confirm = useMutation({
+		mutationFn: () => api("/api/auth/mfa/enable", {
+			method: "POST",
+			body: JSON.stringify({ code })
+		}),
+		onSuccess: (data) => setRecoveryCodes(data.recoveryCodes)
+	});
+	if (recoveryCodes) {
+		const text = `Thyme recovery codes (each works once)\n\n${recoveryCodes.join("\n")}\n`;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "mt-4",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-sm font-semibold",
+					style: { color: "var(--moss)" },
+					children: "Two-factor authentication is on. Other devices were signed out."
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+					className: "mt-3 text-sm",
+					children: ["Save these recovery codes somewhere safe. If you lose your phone, each one signs you in once. ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "They won't be shown again." })]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+					className: "mt-3 grid grid-cols-2 gap-2 rounded-lg p-3 font-mono text-sm",
+					style: inputStyle,
+					children: recoveryCodes.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: c }, c))
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-3 flex flex-wrap gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+						href: `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`,
+						download: "thyme-recovery-codes.txt",
+						className: "rounded-xl border px-4 py-2 text-sm font-medium",
+						style: { borderColor: "var(--moss)" },
+						children: "Download codes"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onDone,
+						className: "rounded-xl px-4 py-2 text-sm font-semibold shadow-md",
+						style: primary,
+						children: "I saved them"
+					})]
+				})
+			]
+		});
+	}
+	if (!setup) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "mt-4",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			type: "button",
+			onClick: () => start.mutate(),
+			disabled: start.isPending,
+			className: "rounded-xl px-5 py-2.5 text-sm font-semibold shadow-md disabled:opacity-60",
+			style: primary,
+			children: start.isPending ? "Preparing…" : "Turn on two-factor authentication"
+		}), start.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: "mt-2 text-sm text-destructive",
+			children: start.error.message
+		})]
+	});
+	const grouped = setup.secret.match(/.{1,4}/g)?.join(" ") ?? setup.secret;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+		className: "mt-4 space-y-4",
+		onSubmit: (e) => {
+			e.preventDefault();
+			confirm.mutate();
+		},
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ol", {
+				className: "list-decimal space-y-3 pl-5 text-sm",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+					"In your authenticator app, choose ",
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "Add account → Enter a setup key" }),
+					" (time-based), name it “Thyme”, and type this key:",
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+						className: "mt-2 block select-all break-all rounded-lg p-3 text-center font-mono text-base tracking-wider",
+						style: inputStyle,
+						children: grouped
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "mt-1 block text-xs text-ink/60",
+						children: [
+							"On your phone?",
+							" ",
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+								href: setup.uri,
+								className: "underline",
+								children: "Open it in your authenticator app"
+							}),
+							" ",
+							"instead."
+						]
+					})
+				] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					htmlFor: "mfa-enable-code",
+					children: "Enter the 6-digit code the app shows:"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					id: "mfa-enable-code",
+					required: true,
+					autoComplete: "one-time-code",
+					inputMode: "numeric",
+					pattern: "[0-9 ]{6,7}",
+					maxLength: 7,
+					placeholder: "123456",
+					value: code,
+					onChange: (e) => setCode(e.target.value),
+					className: `${inputClass} max-w-40 text-center font-mono tracking-widest`,
+					style: inputStyle
+				})] })]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "submit",
+				disabled: confirm.isPending,
+				className: "rounded-xl px-5 py-2.5 text-sm font-semibold shadow-md disabled:opacity-60",
+				style: primary,
+				children: confirm.isPending ? "Checking…" : "Verify and turn on"
+			}),
+			confirm.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				className: "text-sm text-destructive",
+				children: confirm.error.message
+			})
+		]
+	});
+}
+function TurnOff({ left, onDone }) {
+	const [open, setOpen] = (0, import_react.useState)(false);
+	const [password, setPassword] = (0, import_react.useState)("");
+	const [code, setCode] = (0, import_react.useState)("");
+	const disable = useMutation({
+		mutationFn: () => api("/api/auth/mfa/disable", {
+			method: "POST",
+			body: JSON.stringify({
+				password,
+				code
+			})
+		}),
+		onSuccess: onDone
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "mt-4 text-sm",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+			"You have ",
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: left }),
+			" unused recovery code",
+			left === 1 ? "" : "s",
+			".",
+			left <= 2 && " Turn two-factor off and on again to get a fresh set."
+		] }), !open ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			type: "button",
+			onClick: () => setOpen(true),
+			className: "mt-3 underline",
+			children: "Turn off two-factor authentication"
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+			className: "mt-3 space-y-3",
+			onSubmit: (e) => {
+				e.preventDefault();
+				disable.mutate();
+			},
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-ink/70",
+					children: "Confirm with your password and a current code."
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					htmlFor: "mfa-off-password",
+					children: "Password"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					id: "mfa-off-password",
+					type: "password",
+					required: true,
+					autoComplete: "current-password",
+					value: password,
+					onChange: (e) => setPassword(e.target.value),
+					className: inputClass,
+					style: inputStyle
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					htmlFor: "mfa-off-code",
+					children: "Authenticator or recovery code"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					id: "mfa-off-code",
+					required: true,
+					autoComplete: "one-time-code",
+					maxLength: 9,
+					value: code,
+					onChange: (e) => setCode(e.target.value),
+					className: `${inputClass} max-w-48 font-mono`,
+					style: inputStyle
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex gap-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "submit",
+						disabled: disable.isPending,
+						className: "rounded-xl px-4 py-2 font-semibold disabled:opacity-60",
+						style: {
+							background: "var(--destructive)",
+							color: "var(--destructive-foreground)"
+						},
+						children: disable.isPending ? "Turning off…" : "Turn off"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setOpen(false),
+						className: "underline",
+						children: "Cancel"
+					})]
+				}),
+				disable.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					role: "alert",
+					className: "text-destructive",
+					children: disable.error.message
+				})
+			]
+		})]
+	});
+}
 var RESTRICTIONS = [
 	"vegetarian",
 	"vegan",
@@ -21,6 +308,7 @@ var RESTRICTIONS = [
 	"fish"
 ];
 var EMPTY_FORM = {
+	display_name: "",
 	restrictions: [],
 	also_avoid: "",
 	likes: "",
@@ -104,6 +392,13 @@ function AuthPanel({ onContinueInDemo }) {
 	const [busy, setBusy] = (0, import_react.useState)(false);
 	const [error, setError] = (0, import_react.useState)(null);
 	const [notice, setNotice] = (0, import_react.useState)(null);
+	/** Password accepted, authenticator code still needed. */
+	const [needsCode, setNeedsCode] = (0, import_react.useState)(false);
+	if (needsCode) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MfaChallenge, { onRestart: (message) => {
+		setNeedsCode(false);
+		setPassword("");
+		setNotice(message);
+	} });
 	async function submit(e) {
 		e.preventDefault();
 		setBusy(true);
@@ -120,13 +415,16 @@ function AuthPanel({ onContinueInDemo }) {
 				});
 				window.location.reload();
 			} else {
-				await api("/api/auth/login", {
+				if ((await api("/api/auth/login", {
 					method: "POST",
 					body: JSON.stringify({
 						email,
 						password
 					})
-				});
+				})).mfaRequired) {
+					setNeedsCode(true);
+					return;
+				}
 				window.location.reload();
 			}
 		} catch (e) {
@@ -257,6 +555,116 @@ function AuthPanel({ onContinueInDemo }) {
 		})
 	});
 }
+/** Second sign-in step when the account has two-factor authentication on. */
+function MfaChallenge({ onRestart }) {
+	const [code, setCode] = (0, import_react.useState)("");
+	const [busy, setBusy] = (0, import_react.useState)(false);
+	const [error, setError] = (0, import_react.useState)(null);
+	const [useRecovery, setUseRecovery] = (0, import_react.useState)(false);
+	async function submit(e) {
+		e.preventDefault();
+		setBusy(true);
+		setError(null);
+		const response = await fetch("/api/auth/mfa/verify", {
+			method: "POST",
+			credentials: "same-origin",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ code })
+		}).catch(() => null);
+		if (response?.ok) {
+			window.location.reload();
+			return;
+		}
+		const body = await response?.json().catch(() => null);
+		setBusy(false);
+		if (body?.restart) {
+			onRestart(body.error ?? "Please sign in again.");
+			return;
+		}
+		setError(body?.error ?? "Couldn't check the code. Try again.");
+		setCode("");
+	}
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "mx-auto max-w-md px-4 py-12",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+			onSubmit: submit,
+			className: "rounded-2xl p-6 shadow-lg",
+			style: {
+				background: "var(--card)",
+				color: "var(--card-foreground)"
+			},
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+					className: "font-display text-3xl font-bold",
+					children: "Two-step sign-in"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "mt-1 text-sm text-ink/60",
+					children: useRecovery ? "Enter one of your recovery codes. Each code works once." : "Open your authenticator app and enter the 6-digit code for Thyme."
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					htmlFor: "mfa-code",
+					className: "mt-5 block text-sm font-medium",
+					children: useRecovery ? "Recovery code" : "Authentication code"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					id: "mfa-code",
+					required: true,
+					autoFocus: true,
+					autoComplete: "one-time-code",
+					inputMode: useRecovery ? "text" : "numeric",
+					pattern: useRecovery ? "[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}" : "[0-9 ]{6,7}",
+					maxLength: useRecovery ? 9 : 7,
+					placeholder: useRecovery ? "xxxx-xxxx" : "123456",
+					value: code,
+					onChange: (e) => setCode(e.target.value),
+					className: "mt-1 w-full rounded-lg border px-3 py-2 text-center font-mono text-2xl tracking-widest text-ink outline-none focus:ring-2",
+					style: {
+						background: "var(--parchment)",
+						borderColor: "var(--parchment-dark)"
+					}
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "submit",
+					disabled: busy,
+					className: "mt-4 w-full rounded-xl px-5 py-3 text-sm font-semibold shadow-md disabled:opacity-60",
+					style: {
+						background: "var(--gold)",
+						color: "var(--forest-dark)"
+					},
+					children: busy ? "Checking…" : "Verify"
+				}),
+				error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					role: "alert",
+					className: "mt-4 rounded-lg px-4 py-3 text-sm",
+					style: {
+						background: "var(--destructive)",
+						color: "var(--destructive-foreground)"
+					},
+					children: error
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-4 flex justify-between text-sm",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => {
+							setUseRecovery((r) => !r);
+							setCode("");
+							setError(null);
+						},
+						className: "underline",
+						children: useRecovery ? "Use authenticator app" : "Lost your phone? Use a recovery code"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => onRestart(null),
+						className: "underline",
+						children: "Start over"
+					})]
+				})
+			]
+		})
+	});
+}
 function DemoPanel({ onContinue, onSignedOut }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "mx-auto max-w-md px-4 py-12",
@@ -311,6 +719,7 @@ function ProfilePanel({ user, onSignedOut }) {
 				const { profile } = await api("/api/profile");
 				if (cancelled) return;
 				setForm({
+					display_name: profile?.displayName ?? "",
 					restrictions: profile?.restrictions ?? [],
 					also_avoid: profile?.alsoAvoid ?? "",
 					likes: profile?.likes ?? "",
@@ -337,6 +746,7 @@ function ProfilePanel({ user, onSignedOut }) {
 			await api("/api/profile", {
 				method: "PUT",
 				body: JSON.stringify({
+					display_name: form.display_name || null,
 					restrictions: form.restrictions,
 					also_avoid: form.also_avoid || null,
 					likes: form.likes || null,
@@ -400,6 +810,7 @@ function ProfilePanel({ user, onSignedOut }) {
 				className: "mt-1 text-sm text-muted-foreground",
 				children: user.email
 			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MfaSettings, {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 				onSubmit: save,
 				className: "mt-6 space-y-6 rounded-2xl p-6 shadow-lg",
@@ -408,6 +819,17 @@ function ProfilePanel({ user, onSignedOut }) {
 					color: "var(--card-foreground)"
 				},
 				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+						id: "display_name",
+						label: "Display name",
+						hint: "Shown on recipes and notes you share. Your email is never shown.",
+						maxLength: 40,
+						value: form.display_name,
+						onChange: (v) => setForm((f) => ({
+							...f,
+							display_name: v
+						}))
+					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("fieldset", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("legend", {
 						className: "text-sm font-semibold",
 						children: "Restrictions"
@@ -527,7 +949,7 @@ function ProfilePanel({ user, onSignedOut }) {
 		]
 	});
 }
-function TextField({ id, label, hint, value, onChange }) {
+function TextField({ id, label, hint, value, onChange, maxLength = 500 }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 			htmlFor: id,
@@ -541,7 +963,7 @@ function TextField({ id, label, hint, value, onChange }) {
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 			id,
 			type: "text",
-			maxLength: 500,
+			maxLength,
 			value,
 			onChange: (e) => onChange(e.target.value),
 			className: "mt-1 w-full rounded-lg border px-3 py-2 text-base text-ink outline-none focus:ring-2",

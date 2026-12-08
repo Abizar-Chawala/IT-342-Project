@@ -19,6 +19,10 @@ s = json.loads(os.environ["SECRET_JSON"])
 # json.dumps gives a double-quoted value with backslash escapes, which systemd's EnvironmentFile accepts.
 print("RDS_USERNAME=" + json.dumps(s["username"], ensure_ascii=False))
 print("RDS_PASSWORD=" + json.dumps(s["password"], ensure_ascii=False))
+# Milestone 3 (optional but recommended): key that encrypts users' authenticator (MFA) secrets.
+# Add "mfa_encryption_key": "<output of: openssl rand -base64 32>" to the same secret.
+if s.get("mfa_encryption_key"):
+    print("MFA_ENCRYPTION_KEY=" + json.dumps(s["mfa_encryption_key"]))
 PY
 
 chown thyme:thyme /run/thyme/db.env

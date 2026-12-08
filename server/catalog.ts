@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "./db.ts";
-import type { Recipe } from "../src/lib/types.ts";
+import type { Recipe, RecipeSummary } from "../src/lib/types.ts";
 
 /**
  * Database-backed lookups for the ingredient and recipe catalog (PostgreSQL / RDS).
@@ -99,18 +99,7 @@ export async function searchIngredients(
   return { suggestions, ambiguous: (count?.n ?? 0) > 1 };
 }
 
-export interface RecipeSummary {
-  id: number;
-  title: string;
-  category: string;
-  cuisine: string;
-  prep_time_minutes: number;
-  cook_time_minutes: number;
-  servings: number;
-  difficulty: string;
-  tags: string[];
-  ingredient_count: number;
-}
+export type { RecipeSummary };
 
 export interface RecipeSearchInput {
   q: string;
@@ -121,6 +110,17 @@ export interface RecipeSearchInput {
   offset: number;
 }
 
+/**
+ * Columns every recipe query returns. `author` is the sharer's display name for community
+ * recipes and NULL for the built-in catalog. Use with `FROM recipes r LEFT JOIN profiles p ...`.
+ */
+const RECIPE_COLUMNS = sql`r.id, r.title, r.category, r.cuisine, r.prep_time_minutes,
+  r.cook_time_minutes, r.servings, r.difficulty, r.tags,
+  CASE WHEN r.author_id IS NULL THEN NULL ELSE coalesce(p.display_name, 'A Thyme cook') END AS author`;
+export const RECIPE_FROM = sql`recipes r LEFT JOIN profiles p ON p.user_id = r.author_id`;
+export const SUMMARY_COLUMNS = sql`${RECIPE_COLUMNS}, cardinality(r.ingredients) AS ingredient_count`;
+const FULL_COLUMNS = sql`${RECIPE_COLUMNS}, r.ingredients, r.instructions`;
+
 /** Keyword search over title, cuisine, category and ingredient lines, with optional exact filters. */
 export async function searchRecipes(
   input: RecipeSearchInput,
@@ -129,24 +129,24 @@ export async function searchRecipes(
   if (input.q) {
     const pattern = `%${escapeLike(input.q)}%`;
     conditions.push(sql`(
-      title ILIKE ${pattern} ESCAPE '!'
-      OR cuisine ILIKE ${pattern} ESCAPE '!'
-      OR category ILIKE ${pattern} ESCAPE '!'
-      OR EXISTS (SELECT 1 FROM unnest(ingredients) AS line WHERE line ILIKE ${pattern} ESCAPE '!')
+      r.title ILIKE ${pattern} ESCAPE '!'
+      OR r.cuisine ILIKE ${pattern} ESCAPE '!'
+      OR r.category ILIKE ${pattern} ESCAPE '!'
+      OR EXISTS (SELECT 1 FROM unnest(r.ingredients) AS line WHERE line ILIKE ${pattern} ESCAPE '!')
     )`);
   }
-  if (input.category) conditions.push(sql`lower(category) = ${input.category.toLowerCase()}`);
-  if (input.cuisine) conditions.push(sql`lower(cuisine) = ${input.cuisine.toLowerCase()}`);
+  if (input.category) conditions.push(sql`lower(r.category) = ${input.category.toLowerCase()}`);
+  if (input.cuisine) conditions.push(sql`lower(r.cuisine) = ${input.cuisine.toLowerCase()}`);
   if (input.tag)
-    conditions.push(sql`${input.tag.toLowerCase()} = ANY (SELECT lower(t) FROM unnest(tags) AS t)`);
+    conditions.push(
+      sql`${input.tag.toLowerCase()} = ANY (SELECT lower(t) FROM unnest(r.tags) AS t)`,
+    );
 
   const rows = (await getDb().execute(sql`
-    SELECT id, title, category, cuisine, prep_time_minutes, cook_time_minutes, servings,
-           difficulty, tags, cardinality(ingredients) AS ingredient_count,
-           count(*) OVER ()::int AS total
-    FROM recipes
+    SELECT ${SUMMARY_COLUMNS}, count(*) OVER ()::int AS total
+    FROM ${RECIPE_FROM}
     WHERE ${sql.join(conditions, sql` AND `)}
-    ORDER BY title
+    ORDER BY r.title
     LIMIT ${input.limit} OFFSET ${input.offset}
   `)) as unknown as (RecipeSummary & { total: number })[];
 
@@ -158,9 +158,7 @@ export async function searchRecipes(
 
 export async function getRecipeById(id: number): Promise<Recipe | null> {
   const rows = (await getDb().execute(sql`
-    SELECT id, title, category, cuisine, prep_time_minutes, cook_time_minutes, servings,
-           difficulty, ingredients, instructions, tags
-    FROM recipes WHERE id = ${id}
+    SELECT ${FULL_COLUMNS} FROM ${RECIPE_FROM} WHERE r.id = ${id}
   `)) as unknown as Recipe[];
   return rows[0] ?? null;
 }
@@ -175,9 +173,7 @@ let cache: { at: number; recipes: Recipe[] } | undefined;
 export async function getCatalogRecipes(ttlMs = 5 * 60_000): Promise<Recipe[]> {
   if (cache && Date.now() - cache.at < ttlMs) return cache.recipes;
   const rows = (await getDb().execute(sql`
-    SELECT id, title, category, cuisine, prep_time_minutes, cook_time_minutes, servings,
-           difficulty, ingredients, instructions, tags
-    FROM recipes ORDER BY id
+    SELECT ${FULL_COLUMNS} FROM ${RECIPE_FROM} ORDER BY r.id
   `)) as unknown as Recipe[];
   if (rows.length === 0) throw new Error("The recipes table is empty. Run `npm run db:seed`.");
   cache = { at: Date.now(), recipes: [...rows] };

@@ -1,10 +1,11 @@
 import { r as __toESM } from "../_runtime.mjs";
 import { t as api } from "./api-DOfBQFpN.mjs";
-import { n as require_react, r as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
+import { a as require_react, o as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
 import { t as LanternLoader } from "./LanternLoader-iKRSqvr0.mjs";
 import { b as useNavigate, y as Link } from "../_libs/@tanstack/react-router+[...].mjs";
-import { t as Route } from "./results-DVcGyxIN.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/results-DTktoi61.js
+import { t as SaveButton } from "./SaveButton-CbNJB5ok.mjs";
+import { t as Route } from "./results-D9OPNDR5.mjs";
+//#region node_modules/.nitro/vite/services/ssr/assets/results-BsKei1zS.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 /** Parchment-leaf recipe card with owned/missing ingredients and expandable steps. */
@@ -24,13 +25,16 @@ function RecipeCard({ tier, budget }) {
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 					className: "font-display text-2xl font-semibold leading-tight",
 					children: recipe.title
-				}), fitsBudget && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "rounded-full px-3 py-1 text-xs font-semibold",
-					style: {
-						background: "var(--moss)",
-						color: "var(--parchment)"
-					},
-					children: "fits your budget"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2",
+					children: [fitsBudget && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "rounded-full px-3 py-1 text-xs font-semibold",
+						style: {
+							background: "var(--moss)",
+							color: "var(--parchment)"
+						},
+						children: "fits your budget"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SaveButton, { recipeId: recipe.id })]
 				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
@@ -49,6 +53,10 @@ function RecipeCard({ tier, budget }) {
 					" cook) · ",
 					recipe.difficulty
 				]
+			}),
+			recipe.author && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "mt-1 text-xs text-ink/60",
+				children: ["Shared by ", recipe.author]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
 				className: "mt-4 space-y-1.5 text-sm",
@@ -96,6 +104,13 @@ function RecipeCard({ tier, budget }) {
 					className: "mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-ink/80",
 					children: recipe.instructions.map((step, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: step }, i))
 				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Link, {
+				to: "/recipe/$id",
+				params: { id: String(recipe.id) },
+				className: "mt-3 inline-block text-sm font-semibold underline",
+				style: { color: "var(--moss)" },
+				children: "Cooked it? Share how it went →"
 			})
 		]
 	});

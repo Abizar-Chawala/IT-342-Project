@@ -1,6 +1,6 @@
 import { _ as createFileRoute, g as lazyRouteComponent } from "../_libs/@tanstack/react-router+[...].mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/results-DVcGyxIN.js
-var $$splitComponentImporter = () => import("./results-DTktoi61.mjs");
+//#region node_modules/.nitro/vite/services/ssr/assets/results-D9OPNDR5.js
+var $$splitComponentImporter = () => import("./results-BsKei1zS.mjs");
 var Route = createFileRoute("/_authenticated/results")({
 	validateSearch: (search) => {
 		const rawPantry = search["p"];

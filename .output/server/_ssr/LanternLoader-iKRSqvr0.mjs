@@ -1,4 +1,4 @@
-import { r as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
+import { o as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
 //#region node_modules/.nitro/vite/services/ssr/assets/LanternLoader-iKRSqvr0.js
 var import_jsx_runtime = require_jsx_runtime();
 /** Five lanterns that light up one by one while results are prepared. */
