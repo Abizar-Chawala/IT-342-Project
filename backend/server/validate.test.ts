@@ -4,10 +4,13 @@ import {
   parseExcludeList,
   parseIntParam,
   parseLogin,
+  parsePost,
   parseProfile,
   parseQueryText,
   parseRecipeRequest,
+  parseRecipeSubmission,
   parseRegistration,
+  parseUuid,
 } from "./validate.ts";
 
 describe("registration / login validation", () => {
@@ -112,5 +115,95 @@ describe("recipe request and query validation", () => {
   it("splits the exclude list and caps it", () => {
     expect(parseExcludeList("rice, egg ,")).toEqual({ ok: true, value: ["rice", "egg"] });
     expect(parseExcludeList(Array(101).fill("a").join(",")).ok).toBe(false);
+  });
+});
+
+describe("display name", () => {
+  const base = { restrictions: [] };
+  it("accepts a normal name and treats blank as none", () => {
+    const named = parseProfile({ ...base, display_name: "  Chef Abi  " });
+    expect(named.ok && named.value.displayName).toBe("Chef Abi");
+    const blank = parseProfile({ ...base, display_name: "" });
+    expect(blank.ok && blank.value.displayName).toBeNull();
+  });
+  it("rejects markup, overly long names and non-text", () => {
+    for (const display_name of ["<script>", "a".repeat(41), 42, "-leading"]) {
+      expect(parseProfile({ ...base, display_name }).ok, String(display_name)).toBe(false);
+    }
+  });
+});
+
+describe("recipe submission validation", () => {
+  const good = {
+    title: "  Garlic   Rice ",
+    category: "Sides",
+    cuisine: "Chinese",
+    difficulty: "Easy",
+    prep_time_minutes: 5,
+    cook_time_minutes: "15",
+    servings: 2,
+    ingredients: ["1 cup rice", "", "2 cloves garlic"],
+    instructions: ["Cook the rice.", "Fry the garlic and toss."],
+    tags: ["Quick", "quick", "vegan"],
+  };
+
+  it("accepts a good recipe, tidying whitespace, blank lines and duplicate tags", () => {
+    const result = parseRecipeSubmission(good);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.title).toBe("Garlic Rice");
+    expect(result.value.cookTimeMinutes).toBe(15);
+    expect(result.value.ingredients).toEqual(["1 cup rice", "2 cloves garlic"]);
+    expect(result.value.tags).toEqual(["quick", "vegan"]);
+  });
+
+  it("rejects bad fields", () => {
+    const bad: Record<string, unknown>[] = [
+      { title: "x" },
+      { title: { $ne: null } },
+      { category: "Snacks'; DROP TABLE recipes; --" },
+      { difficulty: "Impossible" },
+      { cuisine: "<img src=x onerror=alert(1)>" },
+      { servings: 0 },
+      { servings: 1.5 },
+      { prep_time_minutes: -1 },
+      { cook_time_minutes: 99999 },
+      { ingredients: [] },
+      { ingredients: "1 cup rice" },
+      { ingredients: Array.from({ length: 41 }, () => "1 egg") },
+      { instructions: ["x".repeat(501)] },
+      { instructions: ["bad\u0000step"] },
+      { tags: ["<b>"] },
+      { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) },
+    ];
+    for (const patch of bad) {
+      expect(parseRecipeSubmission({ ...good, ...patch }).ok, JSON.stringify(patch)).toBe(false);
+    }
+    expect(parseRecipeSubmission([good]).ok).toBe(false);
+  });
+});
+
+describe("post validation", () => {
+  it("accepts text with an optional 1-5 rating", () => {
+    expect(parsePost({ body: " Tasty! ", rating: 5 })).toEqual({
+      ok: true,
+      value: { body: "Tasty!", rating: 5 },
+    });
+    expect(parsePost({ body: "ok" })).toEqual({ ok: true, value: { body: "ok", rating: null } });
+  });
+  it("rejects empty, long, or badly rated posts", () => {
+    for (const body of [
+      { body: "   " },
+      { body: "x".repeat(1001) },
+      { body: "fine", rating: 6 },
+      { body: "fine", rating: 0 },
+      { body: ["array"] },
+    ]) {
+      expect(parsePost(body).ok, JSON.stringify(body)).toBe(false);
+    }
+  });
+  it("only accepts real UUIDs as post ids", () => {
+    expect(parseUuid("0b6e1f2a-3c4d-4e5f-8a9b-0c1d2e3f4a5b", "Post id").ok).toBe(true);
+    expect(parseUuid("1 OR 1=1", "Post id").ok).toBe(false);
   });
 });

@@ -1,5 +1,7 @@
 # deploy/
 
+**Milestone 3 update (community features + MFA): follow [MILESTONE-3-DEPLOY.md](MILESTONE-3-DEPLOY.md).**
+
 Files for the AWS 3-tier setup, grouped by the tier (server) they belong on. Full step-by-step
 instructions are in the Milestone 2 playbook.
 

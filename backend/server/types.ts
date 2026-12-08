@@ -18,7 +18,55 @@ export interface Recipe {
   ingredients: string[];
   instructions: string[];
   tags: string[];
+  /** Display name of the user who shared it; null/absent for the built-in catalog. */
+  author?: string | null;
 }
+
+/** Compact recipe row for lists (search, community feed, My Kitchen). */
+export interface RecipeSummary {
+  id: number;
+  title: string;
+  category: string;
+  cuisine: string;
+  prep_time_minutes: number;
+  cook_time_minutes: number;
+  servings: number;
+  difficulty: string;
+  tags: string[];
+  ingredient_count: number;
+  author?: string | null;
+}
+
+/** An "I made this" post. */
+export interface RecipePost {
+  id: string;
+  recipe_id: number;
+  recipe_title: string;
+  author: string;
+  body: string;
+  rating: number | null;
+  created_at: string;
+  /** True when the signed-in user wrote it (so the UI can offer Delete). */
+  mine: boolean;
+}
+
+/** Categories offered when sharing a recipe (same as the built-in catalog). */
+export const RECIPE_CATEGORIES = [
+  "Breakfast",
+  "Appetizers & Snacks",
+  "Soups & Salads",
+  "Pasta & Noodles",
+  "Chicken & Poultry",
+  "Beef, Pork & Lamb",
+  "Seafood",
+  "Vegetarian & Vegan",
+  "Sides",
+  "Desserts",
+  "Drinks",
+  "Baking & Bread",
+] as const;
+
+export const RECIPE_DIFFICULTIES = ["Easy", "Medium", "Hard"] as const;
 
 /** The per-user profile fields stored in the database. */
 export interface PantryProfile {

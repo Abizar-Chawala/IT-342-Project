@@ -1,4 +1,6 @@
+import { Link } from "@tanstack/react-router";
 import type { TierResult } from "@/lib/types";
+import { SaveButton } from "./SaveButton";
 
 interface RecipeCardProps {
   tier: TierResult;
@@ -18,20 +20,24 @@ export function RecipeCard({ tier, budget }: RecipeCardProps) {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-display text-2xl font-semibold leading-tight">{recipe.title}</h3>
-        {fitsBudget && (
-          <span
-            className="rounded-full px-3 py-1 text-xs font-semibold"
-            style={{ background: "var(--moss)", color: "var(--parchment)" }}
-          >
-            fits your budget
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {fitsBudget && (
+            <span
+              className="rounded-full px-3 py-1 text-xs font-semibold"
+              style={{ background: "var(--moss)", color: "var(--parchment)" }}
+            >
+              fits your budget
+            </span>
+          )}
+          <SaveButton recipeId={recipe.id} />
+        </div>
       </div>
 
       <p className="mt-1 text-xs uppercase tracking-wide text-ink/50">
         {recipe.category} · {recipe.cuisine} · {totalTime} min ({recipe.prep_time_minutes} prep +{" "}
         {recipe.cook_time_minutes} cook) · {recipe.difficulty}
       </p>
+      {recipe.author && <p className="mt-1 text-xs text-ink/60">Shared by {recipe.author}</p>}
 
       <ul className="mt-4 space-y-1.5 text-sm">
         {tier.items.map((item, i) => (
@@ -80,6 +86,15 @@ export function RecipeCard({ tier, budget }: RecipeCardProps) {
           ))}
         </ol>
       </details>
+
+      <Link
+        to="/recipe/$id"
+        params={{ id: String(recipe.id) }}
+        className="mt-3 inline-block text-sm font-semibold underline"
+        style={{ color: "var(--moss)" }}
+      >
+        Cooked it? Share how it went →
+      </Link>
     </article>
   );
 }

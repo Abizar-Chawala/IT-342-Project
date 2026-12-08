@@ -1,11 +1,35 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { dbConfigured, getDb, pingDb } from "./db.ts";
 import { profiles, sessions, users } from "../drizzle/schema.ts";
 import { ALL_RECIPES, canonicalsByAlias, recipesFor, type PantryProfile } from "./engine/index.ts";
 import { suggestIngredients } from "./suggest.ts";
 import { getCatalogRecipes, getRecipeById, searchIngredients, searchRecipes } from "./catalog.ts";
+import {
+  createPost,
+  createRecipe,
+  deleteOwnPost,
+  deleteOwnRecipe,
+  listCommunityRecipes,
+  listPostsForRecipe,
+  listRecentPosts,
+  listSaved,
+  listUserRecipes,
+  recipeExists,
+  saveRecipe,
+  unsaveRecipe,
+} from "./community.ts";
+import {
+  answerChallenge,
+  beginSetup,
+  CHALLENGE_LIFETIME_MS,
+  checkSecondFactor,
+  confirmSetup,
+  createChallenge,
+  disableMfa,
+  mfaStatus,
+} from "./mfa.ts";
 import { hashPassword, verifyPassword } from "./passwords.ts";
 import { describeError, fingerprint, logger } from "./logger.ts";
 import { createRateLimiter } from "./rateLimit.ts";
@@ -14,13 +38,20 @@ import {
   parseExcludeList,
   parseIntParam,
   parseLogin,
+  parseMfaCodeBody,
+  parseMfaDisable,
+  parsePost,
   parseProfile,
   parseQueryText,
   parseRecipeRequest,
+  parseRecipeSubmission,
   parseRegistration,
+  parseUuid,
 } from "./validate.ts";
 
 const sessionCookie = "thyme_session";
+/** Half-finished MFA sign-in (password OK, code still owed). Only sent to /api/auth. */
+const mfaCookie = "thyme_mfa";
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
 export interface AppConfig {
@@ -34,6 +65,8 @@ export interface AppConfig {
   authRateMax: number;
   authRateWindowMs: number;
   apiRateMax: number;
+  /** Shared recipes + posts per IP per hour (spam control for the community features). */
+  communityRateMax: number;
 }
 
 function toInt(value: string | undefined, fallback: number): number {
@@ -54,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     authRateMax: toInt(env["AUTH_RATE_MAX"], 30),
     authRateWindowMs: toInt(env["AUTH_RATE_WINDOW_MINUTES"], 15) * 60_000,
     apiRateMax: toInt(env["API_RATE_MAX_PER_MINUTE"], 300),
+    communityRateMax: toInt(env["COMMUNITY_RATE_MAX_PER_HOUR"], 60),
   };
 }
 
@@ -223,6 +257,13 @@ export function createApp(config: AppConfig = loadConfig()) {
         max: config.authRateMax,
       })
     : passThrough;
+  const communityLimiter = config.rateLimitEnabled
+    ? createRateLimiter({
+        name: "community",
+        windowMs: 60 * 60_000,
+        max: config.communityRateMax,
+      })
+    : passThrough;
   app.use("/api", apiLimiter);
 
   async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -236,6 +277,31 @@ export function createApp(config: AppConfig = loadConfig()) {
     next();
   }
 
+  /** Saved recipes and community content live only in PostgreSQL (no JSON demo fallback). */
+  function requireDb(_req: Request, res: Response, next: NextFunction): void {
+    if (!dbConfigured()) {
+      res.status(503).json({
+        error: "This feature needs the database. Locally, run `npm run db:setup` and set .env.",
+      });
+      return;
+    }
+    next();
+  }
+
+  /** Signed-in user id when there is one, without requiring sign-in. */
+  async function optionalUserId(req: Request): Promise<string | undefined> {
+    return dbConfigured() ? sessionUserId(req) : undefined;
+  }
+
+  function recipeIdParam(res: Response, value: unknown): number | undefined {
+    const id = parseIntParam(value, "id", { min: 1, max: 1_000_000_000, fallback: 0 });
+    if (!id.ok || id.value === 0) {
+      badRequest(res, "Recipe id must be a number.");
+      return undefined;
+    }
+    return id.value;
+  }
+
   // ---- authentication ------------------------------------------------------------------------
   app.get("/api/auth/session", async (req, res) => {
     const userId = await sessionUserId(req);
@@ -244,11 +310,15 @@ export function createApp(config: AppConfig = loadConfig()) {
       return;
     }
     const [user] = await getDb()
-      .select({ id: users.id, email: users.email })
+      .select({ id: users.id, email: users.email, totpEnabledAt: users.totpEnabledAt })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    res.json({ user: user ?? null });
+    res.json({
+      user: user
+        ? { id: user.id, email: user.email, mfaEnabled: user.totpEnabledAt !== null }
+        : null,
+    });
   });
 
   app.post("/api/auth/register", registerLimiter, async (req, res): Promise<void> => {
@@ -306,19 +376,173 @@ export function createApp(config: AppConfig = loadConfig()) {
       return;
     }
 
+    if (user.totpEnabledAt) {
+      // Password is right but MFA is on: no session yet, only a 5-minute challenge.
+      const challenge = await createChallenge(user.id);
+      res.cookie(mfaCookie, challenge, {
+        httpOnly: true,
+        secure: config.cookieSecure,
+        sameSite: "strict",
+        path: "/api/auth",
+        maxAge: CHALLENGE_LIFETIME_MS,
+      });
+      logger.info("login_mfa_required", { userId: user.id, ip: req.ip });
+      res.json({ mfaRequired: true });
+      return;
+    }
+
+    await startSession(res, user.id);
+    logger.info("login_success", { userId: user.id, ip: req.ip, mfa: false });
+    res.json({ user: { id: user.id, email: user.email } });
+  });
+
+  async function startSession(res: Response, userId: string): Promise<void> {
     const token = randomBytes(32).toString("base64url");
     await getDb()
       .insert(sessions)
       .values({
         tokenHash: hashToken(token),
-        userId: user.id,
+        userId,
         expiresAt: new Date(Date.now() + sessionLifetimeMs),
       });
-    logger.info("login_success", { userId: user.id, ip: req.ip });
-    res.locals["userId"] = user.id;
+    res.locals["userId"] = userId;
     setSessionCookie(res, token);
-    res.json({ user: { id: user.id, email: user.email } });
+  }
+
+  function clearMfaCookie(res: Response): void {
+    res.clearCookie(mfaCookie, {
+      httpOnly: true,
+      secure: config.cookieSecure,
+      sameSite: "strict",
+      path: "/api/auth",
+    });
+  }
+
+  // ---- multi-factor authentication -----------------------------------------------------------
+  /** Second sign-in step: the code for the challenge set by /api/auth/login. */
+  app.post("/api/auth/mfa/verify", loginLimiter, async (req, res): Promise<void> => {
+    const input = parseMfaCodeBody(req.body);
+    if (!input.ok) return void badRequest(res, input.error);
+    const token = readCookie(req, mfaCookie);
+    if (!token) {
+      res.status(401).json({ error: "Your sign-in expired. Enter your password again." });
+      return;
+    }
+    const result = await answerChallenge(token, input.value);
+    if (!result.ok) {
+      if (result.reason === "wrong-code") {
+        logger.warn("mfa_failed", { userId: result.userId, ip: req.ip });
+        res.status(401).json({ error: "That code didn't work. Check your app and try again." });
+        return;
+      }
+      logger.warn(result.reason === "locked" ? "mfa_locked" : "mfa_expired", {
+        userId: result.userId,
+        ip: req.ip,
+      });
+      clearMfaCookie(res);
+      res.status(401).json({
+        error:
+          result.reason === "locked"
+            ? "Too many wrong codes. Enter your password again."
+            : "Your sign-in expired. Enter your password again.",
+        restart: true,
+      });
+      return;
+    }
+
+    clearMfaCookie(res);
+    await startSession(res, result.userId);
+    logger.info("login_success", { userId: result.userId, ip: req.ip, mfa: result.method });
+    const [user] = await getDb()
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.id, result.userId))
+      .limit(1);
+    res.json({ user });
   });
+
+  app.get("/api/auth/mfa", requireDb, requireAuth, async (req, res) => {
+    res.json(await mfaStatus((req as AuthenticatedRequest).userId!));
+  });
+
+  /** Turning MFA on, step 1: a new secret to put in the authenticator app. */
+  app.post("/api/auth/mfa/setup", requireDb, requireAuth, async (req, res): Promise<void> => {
+    const userId = (req as AuthenticatedRequest).userId!;
+    const [user] = await getDb()
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const setup = await beginSetup(userId, user?.email ?? "account");
+    if (setup === "already-enabled") {
+      res.status(409).json({ error: "Two-factor authentication is already on." });
+      return;
+    }
+    logger.info("mfa_setup_started", { userId });
+    res.json(setup);
+  });
+
+  /** Turning MFA on, step 2: prove the app works; returns one-time recovery codes. */
+  app.post(
+    "/api/auth/mfa/enable",
+    requireDb,
+    loginLimiter,
+    requireAuth,
+    async (req, res): Promise<void> => {
+      const input = parseMfaCodeBody(req.body);
+      if (!input.ok) return void badRequest(res, input.error);
+      if (input.value.kind !== "totp") {
+        return void badRequest(res, "Enter the 6-digit code from your authenticator app.");
+      }
+      const userId = (req as AuthenticatedRequest).userId!;
+      const recoveryCodes = await confirmSetup(userId, input.value.code);
+      if (!recoveryCodes) {
+        logger.warn("mfa_enable_failed", { userId, ip: req.ip });
+        res
+          .status(400)
+          .json({ error: "That code didn't match. Check the setup key and try again." });
+        return;
+      }
+      // Sign out every other device: from now on they would need the second factor.
+      const current = readCookie(req, sessionCookie);
+      await getDb()
+        .delete(sessions)
+        .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, hashToken(current ?? ""))));
+      logger.info("mfa_enabled", { userId, ip: req.ip });
+      res.json({ enabled: true, recoveryCodes });
+    },
+  );
+
+  app.post(
+    "/api/auth/mfa/disable",
+    requireDb,
+    loginLimiter,
+    requireAuth,
+    async (req, res): Promise<void> => {
+      const input = parseMfaDisable(req.body);
+      if (!input.ok) return void badRequest(res, input.error);
+      const userId = (req as AuthenticatedRequest).userId!;
+      const [user] = await getDb()
+        .select({ passwordHash: users.passwordHash, enabledAt: users.totpEnabledAt })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (!user?.enabledAt) {
+        res.status(409).json({ error: "Two-factor authentication is already off." });
+        return;
+      }
+      const passwordOk = await verifyPassword(input.value.password, user.passwordHash);
+      const codeOk = passwordOk && (await checkSecondFactor(userId, input.value.code)) !== null;
+      if (!passwordOk || !codeOk) {
+        logger.warn("mfa_disable_failed", { userId, ip: req.ip });
+        res.status(401).json({ error: "Wrong password or code." });
+        return;
+      }
+      await disableMfa(userId);
+      logger.info("mfa_disabled", { userId, ip: req.ip });
+      res.json({ enabled: false });
+    },
+  );
 
   app.post("/api/auth/logout", async (req, res) => {
     const token = readCookie(req, sessionCookie);
@@ -391,9 +615,11 @@ export function createApp(config: AppConfig = loadConfig()) {
   });
 
   app.get("/api/recipes/:id", async (req, res) => {
-    const id = parseIntParam(req.params["id"], "id", { min: 1, max: 1_000_000, fallback: 0 });
+    const id = parseIntParam(req.params["id"], "id", { min: 1, max: 1_000_000_000, fallback: 0 });
     if (!id.ok || id.value === 0) return void badRequest(res, "Recipe id must be a number.");
-    const recipe = await getRecipeById(id.value);
+    const recipe = jsonFallback()
+      ? (ALL_RECIPES.find((r) => r.id === id.value) ?? null)
+      : await getRecipeById(id.value);
     if (!recipe) {
       res.status(404).json({ error: "Recipe not found." });
       return;
@@ -456,6 +682,117 @@ export function createApp(config: AppConfig = loadConfig()) {
     };
     const catalog = jsonFallback() ? ALL_RECIPES : await getCatalogRecipes();
     res.json({ results: recipesFor(preferences, pantry, servings, catalog), profile: preferences });
+  });
+
+  // ---- saved recipes ("My Kitchen") ----------------------------------------------------------
+  app.get("/api/me/saved", requireDb, requireAuth, async (req, res) => {
+    const userId = (req as AuthenticatedRequest).userId!;
+    res.json({ recipes: await listSaved(userId) });
+  });
+
+  app.put("/api/me/saved/:id", requireDb, requireAuth, async (req, res): Promise<void> => {
+    const id = recipeIdParam(res, req.params["id"]);
+    if (id === undefined) return;
+    if (!(await recipeExists(id))) {
+      res.status(404).json({ error: "Recipe not found." });
+      return;
+    }
+    await saveRecipe((req as AuthenticatedRequest).userId!, id);
+    res.json({ saved: true });
+  });
+
+  app.delete("/api/me/saved/:id", requireDb, requireAuth, async (req, res): Promise<void> => {
+    const id = recipeIdParam(res, req.params["id"]);
+    if (id === undefined) return;
+    await unsaveRecipe((req as AuthenticatedRequest).userId!, id);
+    res.json({ saved: false });
+  });
+
+  // ---- recipes shared by users ---------------------------------------------------------------
+  app.get("/api/me/recipes", requireDb, requireAuth, async (req, res) => {
+    res.json({ recipes: await listUserRecipes((req as AuthenticatedRequest).userId!) });
+  });
+
+  app.post(
+    "/api/community/recipes",
+    requireDb,
+    communityLimiter,
+    requireAuth,
+    async (req, res): Promise<void> => {
+      const input = parseRecipeSubmission(req.body);
+      if (!input.ok) return void badRequest(res, input.error);
+      const userId = (req as AuthenticatedRequest).userId!;
+      const id = await createRecipe(userId, input.value);
+      logger.info("recipe_shared", { userId, recipeId: id });
+      res.status(201).json({ id });
+    },
+  );
+
+  app.delete(
+    "/api/community/recipes/:id",
+    requireDb,
+    requireAuth,
+    async (req, res): Promise<void> => {
+      const id = recipeIdParam(res, req.params["id"]);
+      if (id === undefined) return;
+      const userId = (req as AuthenticatedRequest).userId!;
+      if (!(await deleteOwnRecipe(userId, id))) {
+        // Same answer for "missing" and "someone else's", so ids of other users' recipes leak nothing.
+        res.status(404).json({ error: "Recipe not found." });
+        return;
+      }
+      logger.info("recipe_deleted", { userId, recipeId: id });
+      res.json({ ok: true });
+    },
+  );
+
+  app.get("/api/community", requireDb, async (req, res) => {
+    const viewer = await optionalUserId(req);
+    const [recipes, posts] = await Promise.all([
+      listCommunityRecipes(24),
+      listRecentPosts(30, viewer),
+    ]);
+    res.json({ recipes, posts });
+  });
+
+  // ---- "I made this" posts -------------------------------------------------------------------
+  app.get("/api/recipes/:id/posts", requireDb, async (req, res): Promise<void> => {
+    const id = recipeIdParam(res, req.params["id"]);
+    if (id === undefined) return;
+    res.json({ posts: await listPostsForRecipe(id, await optionalUserId(req)) });
+  });
+
+  app.post(
+    "/api/recipes/:id/posts",
+    requireDb,
+    communityLimiter,
+    requireAuth,
+    async (req, res): Promise<void> => {
+      const id = recipeIdParam(res, req.params["id"]);
+      if (id === undefined) return;
+      const input = parsePost(req.body);
+      if (!input.ok) return void badRequest(res, input.error);
+      if (!(await recipeExists(id))) {
+        res.status(404).json({ error: "Recipe not found." });
+        return;
+      }
+      const userId = (req as AuthenticatedRequest).userId!;
+      const postId = await createPost(userId, id, input.value);
+      logger.info("post_created", { userId, recipeId: id, postId });
+      res.status(201).json({ id: postId });
+    },
+  );
+
+  app.delete("/api/posts/:id", requireDb, requireAuth, async (req, res): Promise<void> => {
+    const postId = parseUuid(req.params["id"], "Post id");
+    if (!postId.ok) return void badRequest(res, postId.error);
+    const userId = (req as AuthenticatedRequest).userId!;
+    if (!(await deleteOwnPost(userId, postId.value))) {
+      res.status(404).json({ error: "Post not found." });
+      return;
+    }
+    logger.info("post_deleted", { userId, postId: postId.value });
+    res.json({ ok: true });
   });
 
   // ---- unknown routes and errors -------------------------------------------------------------

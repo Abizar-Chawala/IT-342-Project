@@ -1,6 +1,6 @@
 import "../_runtime.mjs";
 import { n as toResponse, t as H3Event } from "../_libs/h3-v2+rou3+srvx.mjs";
-import { n as require_react, r as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
+import { a as require_react, o as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
 import { At as resolveManifestCssLink, Bt as isRedirect, Dt as getScriptPreloadAttrs, Ht as rootRouteId, Lt as isDangerousProtocol, Mt as _getRenderedMatches, Nt as executeRewriteInput, Ot as getStylesheetHref, Pt as invariant, Rt as isPromise, Ut as isNotFound, a as isSsrResponse, c as stripSsrResponseBody, i as disposeSsrResponse, jt as waitForReason, kt as resolveManifestAssetLink, n as bindSsrResponseToRequest, o as normalizeSsrResponse, p as RouterProvider, r as defineHandlerCallback, s as replaceSsrResponse, t as renderRouterToStream } from "../_libs/@tanstack/react-router+[...].mjs";
 import { n as createServerHistory } from "../_libs/tanstack__history.mjs";
 import { a as defaultSerovalDeserializerPlugins, c as toCrossJSONStream, d as createSerializationAdapter, i as createRawStreamRPCPlugin, n as attachRouterServerSsrUtils, o as makeSerovalPlugin, r as getNormalizedURL, s as toCrossJSONAsync, t as mergeHeaders } from "../_libs/@tanstack/router-core+[...].mjs";
@@ -97,7 +97,7 @@ var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-BJ_FTeyE.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-k3USncqX.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -1338,7 +1338,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-Dv3LvoxR.mjs"),
+		import("./router-DG9OJCsQ.mjs"),
 		import("./start-5Z2QO8AU.mjs"),
 		import("./empty-plugin-adapters-D9UWiqvJ.mjs")
 	]);
